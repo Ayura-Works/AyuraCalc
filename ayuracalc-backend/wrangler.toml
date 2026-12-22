@@ -1,0 +1,35 @@
+name = "ayuracalc-vault-backend"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_NAME = "AyuraCalc"
+OTP_TTL_MINUTES = "10"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ayuracalc-vault-db"
+database_id = "6a9a0479-721f-4c82-bb2c-aa8814360bf2"
+
+[durable_objects]
+bindings = [
+  { name = "VAULT_HUB", class_name = "VaultHub" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VaultHub"]
+
+# ==============================================================================
+# REQUIRED WRANGLER SECRETS
+# Set each secret via the Wrangler CLI before deploying to production:
+#
+#   npx wrangler secret put BREVO_API_KEY
+#   npx wrangler secret put OWNER_EMAIL
+#   npx wrangler secret put SENDER_EMAIL
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put BASE_URL
+#
+# For local development, create a `.dev.vars` file (gitignored) with the same keys.
+# ==============================================================================

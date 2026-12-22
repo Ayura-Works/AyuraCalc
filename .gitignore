@@ -1,0 +1,12 @@
+﻿.dev.vars
+.env
+*.jks
+*.keystore
+node_modules/
+dist/
+.wrangler/
+AyuraCalc/app/build/
+AyuraCalc/build/
+AyuraCalc/.gradle/
+AyuraCalc/local.properties
+ayuracalc-desktop/vault/

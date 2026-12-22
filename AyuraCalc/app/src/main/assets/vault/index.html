@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AyuraCalc</title>
+  <style>
+    :root {
+      --bg: #0B0F19;
+      --surface: #111827;
+      --surface-2: #1F2937;
+      --surface-3: #273244;
+      --border: #263042;
+      --text: #F9FAFB;
+      --text-muted: #9CA3AF;
+      --emerald: #10B981;
+      --emerald-dark: #059669;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --danger: #EF4444;
+      --danger-dark: #DC2626;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --sent-bg: #065F46;
+      --recv-bg: #1F2937;
+      --calc-accent: #38BDF8;
+      --calc-accent-soft: rgba(56, 189, 248, 0.14);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+      overflow: hidden;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s ease, transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    .view {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+     * Calculator Disguise View (Web Mode Default)
+     * =================================================================== */
+    .calc-view {
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #131C31 0%, #0B0F19 65%);
+    }
+
+    .calc-container {
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      max-height: 860px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 520px) {
+      .calc-view {
+        padding: 20px;
+      }
+
+      .calc-container {
+        height: min(760px, 100%);
+        border-radius: 22px;
+        border: 1px solid var(--border);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      }
+    }
+
+    .calc-header {
+      flex-shrink: 0;
+      padding: calc(14px + var(--safe-top)) 16px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 5;
+    }
+
+    .calc-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .calc-brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--calc-accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--calc-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .calc-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .calc-toggle-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .calc-toggle-btn.active {
+      background: var(--calc-accent-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--calc-accent);
+    }
+
+    /* Slide-down History Drawer */
+    .calc-history-drawer {
+      position: absolute;
+      top: calc(59px + var(--safe-top));
+      left: 0;
+      right: 0;
+      max-height: 55%;
+      background: rgba(17, 24, 39, 0.98);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .calc-history-drawer.open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .calc-history-top {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .calc-history-clear {
+      font-size: 12px;
+      font-weight: 600;
+      color: #FCA5A5;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--danger-soft);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .calc-history-list {
+      overflow-y: auto;
+      padding: 10px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .calc-history-empty {
+      text-align: center;
+      padding: 20px 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .calc-history-item {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      text-align: right;
+    }
+
+    .calc-history-expr {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      word-break: break-all;
+    }
+
+    .calc-history-res {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Calculator Display */
+    .calc-display-area {
+      flex: 1;
+      min-height: 120px;
+      padding: 18px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .calc-expression {
+      width: 100%;
+      min-height: 26px;
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 18px;
+      color: var(--text-muted);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .calc-expression::-webkit-scrollbar {
+      display: none;
+    }
+
+    .calc-readout {
+      width: 100%;
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(34px, 9vw, 48px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+      line-height: 1.15;
+      scrollbar-width: none;
+    }
+
+    .calc-readout::-webkit-scrollbar {
+      display: none;
+    }
+
+    .calc-readout.error {
+      color: #FCA5A5;
+      font-size: 28px;
+    }
+
+    /* Scientific Function Row */
+    .calc-sci-row {
+      flex-shrink: 0;
+      padding: 0 14px 10px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+    }
+
+    .calc-sci-btn {
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #CBD5E1;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .calc-sci-btn:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    /* Standard Keypad */
+    .calc-keypad {
+      flex-shrink: 0;
+      padding: 8px 14px calc(16px + var(--safe-bottom));
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .calc-key {
+      height: 60px;
+      border-radius: 15px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    .calc-key:hover {
+      background: var(--surface-2);
+    }
+
+    .calc-key.fn {
+      background: var(--surface-2);
+      color: #CBD5E1;
+      font-size: 19px;
+    }
+
+    .calc-key.clear {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: #FCA5A5;
+    }
+
+    .calc-key.op {
+      background: var(--calc-accent-soft);
+      border-color: rgba(56, 189, 248, 0.28);
+      color: var(--calc-accent);
+      font-size: 24px;
+    }
+
+    .calc-key.eq {
+      background: var(--calc-accent);
+      border-color: transparent;
+      color: #06131F;
+      font-size: 26px;
+      font-weight: 700;
+    }
+
+    .calc-key.eq:hover {
+      background: #67D1FB;
+    }
+
+    /* =====================================================================
+     * Vault UI Styles (03404 Mode)
+     * =================================================================== */
+    .topbar {
+      flex-shrink: 0;
+      padding: calc(12px + var(--safe-top)) 14px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--emerald);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot.online {
+      background: var(--emerald);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.75);
+    }
+
+    .status-dot.connecting {
+      background: var(--amber);
+    }
+
+    .status-dot.offline {
+      background: var(--danger);
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--emerald);
+      color: #03150E;
+    }
+
+    .btn-primary:hover {
+      background: #14C98E;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      color: #FFFFFF;
+    }
+
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .btn-icon.danger {
+      background: var(--danger-soft);
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-icon.emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-full {
+      width: 100%;
+      height: 46px;
+      font-size: 15px;
+      border-radius: 12px;
+    }
+
+    /* Auth View */
+    .auth-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px calc(28px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-top: 8px;
+    }
+
+    .auth-title {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .auth-subtitle {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      height: 38px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .input {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: var(--emerald);
+    }
+
+    .input-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .radio-card {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      text-transform: none;
+      margin-bottom: 0;
+    }
+
+    .radio-card input[type="radio"] {
+      margin-top: 2px;
+      accent-color: var(--emerald);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .radio-card-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .radio-card-desc {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 400;
+      line-height: 1.35;
+    }
+
+    .alert-box {
+      margin-top: 14px;
+      padding: 12px 13px;
+      border-radius: 11px;
+      font-size: 13px;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+
+    .alert-box.error {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #FECACA;
+    }
+
+    .alert-box.success {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #A7F3D0;
+    }
+
+    /* Contacts View */
+    .self-id-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .self-id-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.05em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .contacts-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px calc(24px + var(--safe-bottom));
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin: 4px 2px 10px;
+    }
+
+    .contacts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .contact-row {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+    }
+
+    .contact-row.has-unread {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.08), var(--surface));
+    }
+
+    .contact-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--emerald);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .avatar-dot {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+      background: #4B5563;
+    }
+
+    .avatar-dot.online {
+      background: var(--emerald);
+    }
+
+    .contact-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .contact-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .contact-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .presence-pill {
+      flex-shrink: 0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .presence-pill.online {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .presence-pill.offline {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0 0 16px;
+      font-size: 13px;
+    }
+
+    /* Chat View */
+    .chat-header-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .chat-header-name {
+      font-size: 15px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chat-header-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .chat-header-sub.online {
+      color: var(--emerald);
+    }
+
+    .messages-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scroll-behavior: smooth;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+    }
+
+    .msg-row.sent {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.received {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-bubble {
+      padding: 9px 12px;
+      border-radius: 15px;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      border: 1px solid transparent;
+    }
+
+    .msg-row.sent .msg-bubble {
+      background: var(--sent-bg);
+      border-color: rgba(16, 185, 129, 0.25);
+      border-bottom-right-radius: 4px;
+      color: #ECFDF5;
+    }
+
+    .msg-row.received .msg-bubble {
+      background: var(--recv-bg);
+      border-color: var(--border);
+      border-bottom-left-radius: 4px;
+      color: var(--text);
+    }
+
+    .msg-text {
+      white-space: pre-wrap;
+      font-size: 14.5px;
+    }
+
+    .msg-image {
+      display: block;
+      max-width: 220px;
+      max-height: 260px;
+      width: 100%;
+      border-radius: 10px;
+      object-fit: cover;
+      cursor: pointer;
+      background: #0B0F19;
+    }
+
+    .msg-video {
+      display: block;
+      max-width: 240px;
+      max-height: 260px;
+      width: 100%;
+      border-radius: 10px;
+      background: #000000;
+    }
+
+    .msg-audio {
+      width: 225px;
+      max-width: 100%;
+      height: 38px;
+      display: block;
+    }
+
+    .msg-meta {
+      margin-top: 4px;
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .msg-sent .msg-delete-btn,
+    .msg-received .msg-delete-btn {
+      min-width: 26px;
+      height: 26px;
+      padding: 0 4px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      line-height: 1;
+      margin-left: 2px;
+    }
+
+    .msg-sent .msg-delete-btn {
+      color: rgba(236, 253, 245, 0.72);
+    }
+
+    .msg-received .msg-delete-btn {
+      color: rgba(209, 213, 219, 0.72);
+    }
+
+    .msg-sent .msg-delete-btn:hover,
+    .msg-sent .msg-delete-btn:active,
+    .msg-received .msg-delete-btn:hover,
+    .msg-received .msg-delete-btn:active {
+      background: rgba(239, 68, 68, 0.26);
+      color: #FCA5A5;
+    }
+
+    /* Settings Modal */
+    .settings-profile {
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .settings-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .settings-email {
+      margin-top: 2px;
+      font-size: 13px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .access-id-card {
+      padding: 14px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.1), rgba(11, 15, 25, 0.95));
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .access-id-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #A7F3D0;
+      margin-bottom: 10px;
+      line-height: 1.35;
+    }
+
+    .access-id-code {
+      display: block;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--emerald);
+      user-select: all;
+    }
+
+    .settings-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .settings-actions .btn {
+      height: 42px;
+      font-size: 13.5px;
+    }
+
+    .composer {
+      flex-shrink: 0;
+      padding: 10px 10px calc(10px + var(--safe-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .composer-input {
+      flex: 1;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 21px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      outline: none;
+      min-width: 0;
+    }
+
+    .composer-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .record-btn.recording {
+      background: var(--danger);
+      color: #FFFFFF;
+      border-color: var(--danger);
+      width: auto;
+      padding: 0 11px;
+      animation: pulse-rec 1.1s infinite;
+    }
+
+    @keyframes pulse-rec {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+
+    .send-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--emerald);
+      color: #03150E;
+      flex-shrink: 0;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .otp-step-banner {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #A7F3D0;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    /* In-App OTP Alert Banner */
+    .otp-banner {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 12px;
+      right: 12px;
+      background: #14222D;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      z-index: 60;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .otp-banner-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .otp-banner-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--emerald);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .otp-banner-text {
+      font-size: 13px;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .otp-code-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: var(--emerald);
+    }
+
+    /* WebRTC Call Overlay */
+    .call-overlay {
+      position: fixed;
+      inset: 0;
+      background: #060911;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .call-stage {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, #132238 0%, #060911 72%);
+    }
+
+    #remote-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000000;
+      transition: opacity 0.2s ease;
+    }
+
+    #remote-video.audio-only {
+      opacity: 0;
+    }
+
+    #local-video {
+      position: absolute;
+      right: 16px;
+      bottom: calc(126px + var(--safe-bottom));
+      width: 108px;
+      height: 152px;
+      border-radius: 14px;
+      object-fit: cover;
+      background: #111827;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      z-index: 82;
+      transform: scaleX(-1);
+    }
+
+    .call-header {
+      position: relative;
+      z-index: 83;
+      padding: calc(36px + var(--safe-top)) 20px 20px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(6, 9, 17, 0.85) 0%, rgba(6, 9, 17, 0) 100%);
+    }
+
+    .call-type-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--emerald);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .call-peer-avatar {
+      width: 84px;
+      height: 84px;
+      margin: 12px auto 14px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 2px solid rgba(16, 185, 129, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .call-peer-name {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .call-status {
+      margin: 6px 0 0;
+      font-size: 15px;
+      color: #D1D5DB;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .call-controls {
+      position: relative;
+      z-index: 83;
+      padding: 20px 20px calc(32px + var(--safe-bottom));
+      background: linear-gradient(0deg, rgba(6, 9, 17, 0.92) 0%, rgba(6, 9, 17, 0) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .call-action-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(31, 41, 55, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      flex-direction: column;
+    }
+
+    .call-action-btn.active-toggle {
+      background: #FFFFFF;
+      color: #0B0F19;
+    }
+
+    .call-action-btn.accept {
+      width: 66px;
+      height: 66px;
+      background: var(--emerald);
+      color: #03150E;
+      border-color: transparent;
+    }
+
+    .call-action-btn.hangup {
+      width: 66px;
+      height: 66px;
+      background: var(--danger);
+      color: #FFFFFF;
+      border-color: transparent;
+    }
+
+    /* Image Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .lightbox img {
+      max-width: 100%;
+      max-height: 90vh;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: calc(16px + var(--safe-top));
+      right: 16px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(31, 41, 55, 0.9);
+      color: #FFFFFF;
+      border: 1px solid var(--border);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      max-width: calc(100% - 32px);
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: #1F2937;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: #3B1219;
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #FECACA;
+    }
+
+    .toast.success {
+      background: #082F23;
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #A7F3D0;
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- In-App OTP Alert Banner -->
+    <div id="otp-banner" class="otp-banner hidden" role="alert">
+      <div class="otp-banner-body">
+        <div class="otp-banner-title">Incoming Contact Request</div>
+        <div id="otp-banner-text" class="otp-banner-text"></div>
+        <div id="otp-banner-code" class="otp-code-pill"></div>
+      </div>
+      <button type="button" id="otp-banner-dismiss" class="btn btn-secondary">Dismiss</button>
+    </div>
+
+    <!-- 0. CALCULATOR DISGUISE VIEW (Default in Web Mode) -->
+    <section id="calc-view" class="view calc-view">
+      <div class="calc-container">
+        <header class="calc-header">
+          <div class="calc-brand">
+            <span class="calc-brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/></svg>
+            </span>
+            <span>AyuraCalc</span>
+          </div>
+          <div class="calc-header-actions">
+            <button type="button" id="calc-sci-toggle" class="calc-toggle-btn" aria-pressed="false">Sci</button>
+            <button type="button" id="calc-history-toggle" class="calc-toggle-btn" aria-pressed="false">History</button>
+          </div>
+        </header>
+
+        <!-- Slide-Down History Drawer -->
+        <div id="calc-history-drawer" class="calc-history-drawer" aria-hidden="true">
+          <div class="calc-history-top">
+            <span>History</span>
+            <button type="button" id="calc-history-clear" class="calc-history-clear">Clear</button>
+          </div>
+          <div id="calc-history-list" class="calc-history-list">
+            <div class="calc-history-empty">No calculations yet.</div>
+          </div>
+        </div>
+
+        <!-- Calculator Display -->
+        <div class="calc-display-area">
+          <div id="calc-expression" class="calc-expression" aria-label="Expression"></div>
+          <div id="calc-display" class="calc-readout" aria-live="polite">0</div>
+        </div>
+
+        <!-- Scientific Function Row -->
+        <div id="calc-sci-row" class="calc-sci-row hidden">
+          <button type="button" class="calc-sci-btn" data-calc-action="func" data-calc-val="sin(">sin</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="func" data-calc-val="cos(">cos</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="func" data-calc-val="tan(">tan</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="func" data-calc-val="log(">log</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="func" data-calc-val="ln(">ln</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="func" data-calc-val="√(">√</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="square">x²</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="input" data-calc-val="^">xʸ</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="input" data-calc-val="π">π</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="input" data-calc-val="e">e</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="input" data-calc-val="(">(</button>
+          <button type="button" class="calc-sci-btn" data-calc-action="input" data-calc-val=")">)</button>
+        </div>
+
+        <!-- Standard Keypad Grid -->
+        <div id="calc-keypad" class="calc-keypad">
+          <button type="button" class="calc-key clear" data-calc-action="clear">C</button>
+          <button type="button" class="calc-key fn" data-calc-action="backspace" aria-label="Backspace">⌫</button>
+          <button type="button" class="calc-key fn" data-calc-action="input" data-calc-val="%">%</button>
+          <button type="button" class="calc-key op" data-calc-action="input" data-calc-val="÷">÷</button>
+
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="7">7</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="8">8</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="9">9</button>
+          <button type="button" class="calc-key op" data-calc-action="input" data-calc-val="×">×</button>
+
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="4">4</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="5">5</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="6">6</button>
+          <button type="button" class="calc-key op" data-calc-action="input" data-calc-val="−">−</button>
+
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="1">1</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="2">2</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="3">3</button>
+          <button type="button" class="calc-key op" data-calc-action="input" data-calc-val="+">+</button>
+
+          <button type="button" class="calc-key fn" data-calc-action="negate">±</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val="0">0</button>
+          <button type="button" class="calc-key" data-calc-action="input" data-calc-val=".">.</button>
+          <button type="button" class="calc-key eq" data-calc-action="equals">=</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. AUTH VIEW -->
+    <section id="auth-view" class="view hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="mode-badge">
+            <span class="status-dot online"></span>
+            03404 Mode
+          </span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="auth-lock-btn" class="btn btn-danger" title="Lock immediately">
+            <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Lock
+          </button>
+        </div>
+      </header>
+
+      <div class="auth-scroll">
+        <div class="auth-card">
+          <h1 class="auth-title">Private Access</h1>
+          <p class="auth-subtitle">Enter your Access ID or submit an approval request.</p>
+
+          <div class="tab-bar" role="tablist">
+            <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true">Login</button>
+            <button type="button" id="tab-signup" class="tab-btn" role="tab" aria-selected="false">Sign Up</button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="login-form" autocomplete="off">
+            <div class="field">
+              <label for="login-user-id">Access ID</label>
+              <input
+                id="login-user-id"
+                class="input input-mono"
+                type="text"
+                placeholder="USR-XXXX-XXXX"
+                maxlength="16"
+                required
+              />
+            </div>
+            <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">Enter Vault</button>
+          </form>
+
+          <!-- Sign-Up Form -->
+          <form id="signup-form" class="hidden" autocomplete="off">
+            <div class="field">
+              <label for="signup-name">Full Name</label>
+              <input
+                id="signup-name"
+                class="input"
+                type="text"
+                placeholder="Your full name"
+                maxlength="120"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="signup-email">Email Address</label>
+              <input
+                id="signup-email"
+                class="input"
+                type="email"
+                placeholder="you@example.com"
+                maxlength="254"
+                required
+              />
+            </div>
+            <div class="field">
+              <label>ID Delivery Choice</label>
+              <div class="radio-group">
+                <label class="radio-card">
+                  <input type="radio" name="deliveryMethod" value="direct" required />
+                  <span>
+                    <span class="radio-card-title">Direct 1-to-1 Contact</span>
+                    <span class="radio-card-desc">I will contact the app owner directly for my ID</span>
+                  </span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="deliveryMethod" value="auto_email" required />
+                  <span>
+                    <span class="radio-card-title">Automatic Email After Approval</span>
+                    <span class="radio-card-desc">Email me my ID automatically once the owner grants access</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <button type="submit" id="signup-submit-btn" class="btn btn-primary btn-full">Request Access</button>
+          </form>
+
+          <div id="auth-status" class="alert-box hidden" role="status"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. CONTACTS VIEW -->
+    <section id="contacts-view" class="view hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="copy-self-id-btn" class="self-id-chip" title="Tap to copy your Access ID">
+            <span id="ws-status-dot" class="status-dot connecting"></span>
+            <span id="self-user-id" class="self-id-text">USR-XXXX-XXXX</span>
+          </button>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="open-add-contact-btn" class="btn btn-primary">+ Add</button>
+          <button type="button" id="btn-open-settings" class="btn-icon" aria-label="Vault Settings" title="Settings">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button type="button" id="contacts-lock-btn" class="btn btn-danger">Lock</button>
+          <button type="button" id="logout-btn" class="btn btn-secondary">Logout</button>
+        </div>
+      </header>
+
+      <div class="contacts-body">
+        <div class="section-label">Verified Contacts</div>
+        <div id="contacts-list" class="contacts-list"></div>
+      </div>
+    </section>
+
+    <!-- 3. CHAT VIEW -->
+    <section id="chat-view" class="view hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="chat-back-btn" class="btn-icon" aria-label="Back to contacts">
+            <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="chat-header-meta">
+            <div id="chat-contact-name" class="chat-header-name">Contact</div>
+            <div id="chat-contact-status" class="chat-header-sub">
+              <span id="chat-contact-dot" class="status-dot"></span>
+              <span id="chat-contact-status-text">Offline</span>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="voice-call-btn" class="btn-icon emerald" aria-label="Voice Call" title="Voice Call">
+            <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </button>
+          <button type="button" id="video-call-btn" class="btn-icon emerald" aria-label="Video Call" title="Video Call">
+            <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          </button>
+          <button type="button" id="chat-lock-btn" class="btn-icon danger" aria-label="Lock Vault" title="Lock">
+            <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="messages-list" class="messages-list"></div>
+
+      <form id="chat-composer" class="composer" autocomplete="off">
+        <input type="file" id="media-input" class="hidden" accept="image/*,video/*" />
+        <button type="button" id="attach-media-btn" class="btn-icon" aria-label="Attach photo or video" title="Attach image/video">
+          <svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <button type="button" id="record-voice-btn" class="btn-icon record-btn" aria-label="Record voice message" title="Record voicemail">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          <span id="record-timer" class="hidden">00:00</span>
+        </button>
+        <input id="message-input" class="composer-input" type="text" placeholder="Message..." />
+        <button type="submit" id="send-message-btn" class="send-btn" aria-label="Send message">
+          <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- 4. ADD CONTACT & OTP MODAL -->
+    <div id="contact-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="contact-modal-title" class="modal-title">Add Contact</h2>
+          <button type="button" id="close-contact-modal-btn" class="btn-icon" aria-label="Close modal">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <form id="contact-request-form" autocomplete="off">
+          <div class="field">
+            <label for="target-user-id-input">Target User ID</label>
+            <input
+              id="target-user-id-input"
+              class="input input-mono"
+              type="text"
+              placeholder="USR-XXXX-XXXX"
+              maxlength="16"
+              required
+            />
+          </div>
+          <button type="submit" id="send-otp-btn" class="btn btn-primary btn-full">Send OTP</button>
+        </form>
+
+        <form id="contact-verify-form" class="hidden" autocomplete="off" style="margin-top: 14px;">
+          <div id="otp-target-banner" class="otp-step-banner"></div>
+          <div class="field">
+            <label for="contact-otp-input">6-Digit OTP Code</label>
+            <input
+              id="contact-otp-input"
+              class="input input-mono"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              placeholder="000000"
+              required
+            />
+          </div>
+          <button type="submit" id="verify-otp-btn" class="btn btn-primary btn-full">Verify &amp; Add Contact</button>
+        </form>
+
+        <div id="contact-modal-status" class="alert-box hidden" role="status"></div>
+      </div>
+    </div>
+
+    <!-- 5. SETTINGS MODAL -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="settings-modal-title" class="modal-title">Vault Settings</h2>
+          <button type="button" id="btn-close-settings" class="btn-icon" aria-label="Close settings">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="settings-profile">
+          <div id="settings-name" class="settings-name">User</div>
+          <div id="settings-email" class="settings-email">user@example.com</div>
+        </div>
+
+        <div class="access-id-card">
+          <div class="access-id-label">Your Access ID (Share with contacts to add you)</div>
+          <code id="settings-user-id" class="access-id-code">USR-XXXX-XXXX</code>
+          <button type="button" id="btn-copy-id" class="btn btn-primary btn-full">Copy ID</button>
+        </div>
+
+        <div class="settings-actions">
+          <button type="button" id="btn-settings-lock" class="btn btn-danger">Lock 03404 Mode</button>
+          <button type="button" id="btn-settings-logout" class="btn btn-secondary">Log Out</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. WEBRTC CALL OVERLAY -->
+    <div id="call-overlay" class="call-overlay hidden" role="dialog" aria-modal="true">
+      <div class="call-stage">
+        <video id="remote-video" autoplay playsinline></video>
+        <video id="local-video" autoplay playsinline muted class="hidden"></video>
+      </div>
+
+      <div class="call-header">
+        <div id="call-type-label" class="call-type-badge">Voice Call</div>
+        <div id="call-peer-avatar" class="call-peer-avatar">?</div>
+        <h2 id="call-peer-name" class="call-peer-name">Contact</h2>
+        <p id="call-status-text" class="call-status">Calling...</p>
+      </div>
+
+      <!-- Incoming Call Controls -->
+      <div id="incoming-call-controls" class="call-controls hidden">
+        <button type="button" id="decline-call-btn" class="call-action-btn hangup" aria-label="Decline call">
+          <svg viewBox="0 0 24 24"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+        <button type="button" id="accept-call-btn" class="call-action-btn accept" aria-label="Accept call">
+          <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+      </div>
+
+      <!-- Active Call Controls -->
+      <div id="active-call-controls" class="call-controls hidden">
+        <button type="button" id="toggle-mic-btn" class="call-action-btn" aria-label="Mute Microphone" title="Mute Mic">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button type="button" id="toggle-camera-btn" class="call-action-btn hidden" aria-label="Toggle Camera" title="Toggle Camera">
+          <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+        </button>
+        <button type="button" id="hangup-call-btn" class="call-action-btn hangup" aria-label="Hang Up" title="Hang Up">
+          <svg viewBox="0 0 24 24"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Image Lightbox -->
+    <div id="image-lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+      <button type="button" id="lightbox-close-btn" class="lightbox-close" aria-label="Close image preview">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <img id="lightbox-img" src="" alt="Expanded media" />
+    </div>
+
+    <!-- 7. TOAST CONTAINER -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

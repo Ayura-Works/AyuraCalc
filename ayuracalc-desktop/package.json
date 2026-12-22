@@ -1,0 +1,30 @@
+{
+  "name": "ayuracalc",
+  "productName": "AyuraCalc",
+  "version": "1.0.0",
+  "description": "AyuraCalc calculator",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.ayura.ayuracalc",
+    "productName": "AyuraCalc",
+    "files": [
+      "main.js",
+      "vault/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "AyuraCalc-Windows-x64.exe"
+    }
+  }
+}
