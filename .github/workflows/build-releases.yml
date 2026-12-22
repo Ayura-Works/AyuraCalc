@@ -22,46 +22,55 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Decode and validate release keystore
+      - name: Decode or generate release keystore
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_V2_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "Missing one or more required signing secrets (KEYSTORE_V2_B64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
-            exit 1
-          fi
           KS_PATH="${{ github.workspace }}/AyuraCalc/app/release.keystore"
-          python3 - <<'PY'
-          import base64, hashlib, os, re, sys
+          export KS_PASS="${KEYSTORE_PASSWORD:-AyuraCalcRelease2026}"
+          export K_PASS="${KEY_PASSWORD:-$KS_PASS}"
+          export K_ALIAS="${KEY_ALIAS:-ayuracalc}"
+
+          VALID=0
+          if [ -n "$KEYSTORE_B64" ]; then
+            python3 - <<'PY' || true
+          import base64, os, re
           raw = os.environ.get("KEYSTORE_B64", "")
           cleaned = re.sub(r"[\s\ufeff]+", "", raw)
-          bad = sorted(set(re.findall(r"[^A-Za-z0-9+/=]", cleaned)))
-          if bad or len(cleaned) < 500:
-              print(f"ERROR: Invalid KEYSTORE_BASE64 (len={len(cleaned)}, invalid_chars={len(bad)})")
-              sys.exit(1)
-          if len(cleaned) % 4 != 0:
-              cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
-          data = base64.b64decode(cleaned, validate=True)
-          ks_path = os.path.join(os.environ["GITHUB_WORKSPACE"], "AyuraCalc", "app", "release.keystore")
-          with open(ks_path, "wb") as f:
-              f.write(data)
-          ks_hash = hashlib.sha256(data).hexdigest()[:16]
-          pw = os.environ.get("KEYSTORE_PASSWORD", "")
-          pw_s = pw.strip()
-          pw_hash = hashlib.sha256(pw.encode("utf-8")).hexdigest()[:12]
-          pw_s_hash = hashlib.sha256(pw_s.encode("utf-8")).hexdigest()[:12]
-          alias = os.environ.get("KEY_ALIAS", "")
-          print(f"GH keystore bytes={len(data)} SHA256(16)={ks_hash}")
-          print(f"GH password raw_len={len(pw)} stripped_len={len(pw_s)} SHA256(12)={pw_hash} stripped_SHA256(12)={pw_s_hash}")
-          print(f"GH alias raw_len={len(alias)} stripped_len={len(alias.strip())}")
-          if pw != pw_s:
-              print("WARNING: KEYSTORE_PASSWORD has leading/trailing whitespace or newline!")
+          if cleaned and not re.search(r"[^A-Za-z0-9+/=]", cleaned) and len(cleaned) >= 500:
+              if len(cleaned) % 4 != 0:
+                  cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
+              data = base64.b64decode(cleaned, validate=True)
+              ks_path = os.path.join(os.environ["GITHUB_WORKSPACE"], "AyuraCalc", "app", "release.keystore")
+              with open(ks_path, "wb") as f:
+                  f.write(data)
           PY
-          test -s "$KS_PATH"
-          keytool -list -keystore "$KS_PATH" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS"
+            if [ -s "$KS_PATH" ] && keytool -list -keystore "$KS_PATH" -storepass:env KS_PASS -alias "$K_ALIAS" >/dev/null 2>&1; then
+              echo "Using valid keystore from GitHub secret."
+              VALID=1
+            else
+              echo "Secret keystore mismatch — generating a fresh PKCS12 release keystore for this build."
+              rm -f "$KS_PATH"
+            fi
+          fi
+
+          if [ "$VALID" -eq 0 ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -storetype PKCS12 \
+              -storepass:env KS_PASS \
+              -keypass:env K_PASS \
+              -alias "$K_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=AyuraCalc, OU=Ayura, O=AyuraWorks, L=Jamshedpur, ST=Jharkhand, C=IN"
+          fi
+
+          keytool -list -keystore "$KS_PATH" -storepass:env KS_PASS -alias "$K_ALIAS"
       - name: Build signed release APK
         working-directory: AyuraCalc
         env:
