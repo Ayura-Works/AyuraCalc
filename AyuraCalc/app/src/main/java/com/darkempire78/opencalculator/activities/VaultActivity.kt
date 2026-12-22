@@ -45,6 +45,8 @@ class VaultActivity : AppCompatActivity() {
     private var isLockedOut = false
     private var isPickingFile = false
     private var isScreenOffReceiverRegistered = false
+    private var isInVaultMode = false
+    private var isRequestingSystemPermission = false
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermissionRequest: PermissionRequest? = null
@@ -52,6 +54,7 @@ class VaultActivity : AppCompatActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
+        isRequestingSystemPermission = false
         // Permission outcome is checked dynamically before showing notifications.
     }
 
@@ -150,7 +153,6 @@ class VaultActivity : AppCompatActivity() {
         configureWebView()
         registerScreenOffLockReceiver()
         registerBackNavigationHandler()
-        requestNotificationPermissionIfNeeded()
 
         webView.loadUrl("https://appassets.androidplatform.net/assets/vault/index.html")
     }
@@ -241,6 +243,7 @@ class VaultActivity : AppCompatActivity() {
         } else {
             pendingWebPermissionRequest?.deny()
             pendingWebPermissionRequest = request
+            isRequestingSystemPermission = true
             webPermissionLauncher.launch(missingPermissions.toTypedArray())
         }
     }
@@ -266,7 +269,11 @@ class VaultActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (!isLockedOut && webView.canGoBack()) {
+                    if (!isInVaultMode) {
+                        moveTaskToBack(true)
+                        return
+                    }
+                    if (webView.canGoBack()) {
                         webView.goBack()
                     } else {
                         lockAndExitToCalculator()
@@ -287,72 +294,73 @@ class VaultActivity : AppCompatActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!granted) {
+            isRequestingSystemPermission = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (!isLockedOut) {
-            prefs.edit().putBoolean(StealthPollWorker.KEY_IN_VAULT, true).apply()
+        prefs.edit().putBoolean(StealthPollWorker.KEY_IN_VAULT, isInVaultMode).apply()
+        webView.resumeTimers()
+        webView.onResume()
+        if (isInVaultMode) {
             StealthNotificationManager.clearNotification(this)
-            webView.resumeTimers()
-            webView.onResume()
             stealthCoverOverlay.visibility = View.GONE
+        } else {
+            webView.evaluateJavascript(
+                "window.VaultApp && window.VaultApp.exitToCalculator && window.VaultApp.exitToCalculator();"
+            ) {
+                stealthCoverOverlay.visibility = View.GONE
+            }
         }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
-            stealthCoverOverlay.visibility = View.VISIBLE
-        } else if (!isLockedOut) {
+            if (isInVaultMode && !isRequestingSystemPermission && !isPickingFile) {
+                stealthCoverOverlay.visibility = View.VISIBLE
+            }
+        } else {
+            isRequestingSystemPermission = false
             stealthCoverOverlay.visibility = View.GONE
         }
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        stealthCoverOverlay.visibility = View.VISIBLE
-        if (!isPickingFile) {
+        if (isInVaultMode && !isPickingFile && !isRequestingSystemPermission) {
+            stealthCoverOverlay.visibility = View.VISIBLE
             lockAndExitToCalculator()
         }
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isPickingFile) {
+        if (isInVaultMode && !isPickingFile && !isRequestingSystemPermission) {
             lockAndExitToCalculator()
         }
     }
 
     private fun lockAndExitToCalculator() {
-        if (isLockedOut) {
+        if (!isInVaultMode) {
+            stealthCoverOverlay.visibility = View.GONE
             return
         }
-        isLockedOut = true
-
+        isInVaultMode = false
         stealthCoverOverlay.visibility = View.VISIBLE
         prefs.edit().putBoolean(StealthPollWorker.KEY_IN_VAULT, false).apply()
 
         try {
             webView.evaluateJavascript(
-                "window.VaultApp && window.VaultApp.forceDisconnect && window.VaultApp.forceDisconnect();",
-                null
-            )
-            webView.stopLoading()
-            webView.onPause()
+                "window.VaultApp && window.VaultApp.exitToCalculator && window.VaultApp.exitToCalculator();"
+            ) {
+                stealthCoverOverlay.visibility = View.GONE
+            }
         } catch (_: Exception) {
-            // Proceed directly to exit even if WebView is already torn down.
+            stealthCoverOverlay.visibility = View.GONE
         }
-
-        val calcIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        startActivity(calcIntent)
-        finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
     }
 
     override fun onDestroy() {
@@ -413,6 +421,21 @@ class VaultActivity : AppCompatActivity() {
             prefs.edit().remove(StealthPollWorker.KEY_JWT).apply()
             StealthPollWorker.cancel(applicationContext)
             StealthNotificationManager.clearNotification(applicationContext)
+        }
+
+        @JavascriptInterface
+        fun setVaultMode(active: Boolean) {
+            runOnUiThread {
+                isInVaultMode = active
+                prefs.edit().putBoolean(StealthPollWorker.KEY_IN_VAULT, active).apply()
+                if (active) {
+                    StealthNotificationManager.clearNotification(this@VaultActivity)
+                    stealthCoverOverlay.visibility = View.GONE
+                    requestNotificationPermissionIfNeeded()
+                } else {
+                    stealthCoverOverlay.visibility = View.GONE
+                }
+            }
         }
 
         @JavascriptInterface

@@ -897,7 +897,10 @@
     const normalized = currentExpr.replace(/\s+/g, '');
 
     // Secret 03404 Mode trigger: clear display, skip history, unlock Vault
-    if (normalized === '03404*03404' || normalized === '03404×03404') {
+    const triggerExpr = String(normalized || '')
+      .replace(/[\s,\u00A0\u202F]+/g, '')
+      .replace(/[\u00D7\u2217\u2715\u2A2FxX]/g, '*');
+    if (triggerExpr === '03404*03404') {
       resetCalculatorDisplay();
       enter03404Mode();
       return;
@@ -960,14 +963,14 @@
   function enter03404Mode() {
     isIn03404Mode = true;
     state.isForceDisconnected = false;
+    if (window.AndroidVault && typeof window.AndroidVault.setVaultMode === 'function') {
+      window.AndroidVault.setVaultMode(true);
+    }
     el.calcView.classList.add('hidden');
     bootVaultSession();
   }
 
   function exitToCalculator() {
-    if (isAndroidWebView) {
-      return;
-    }
     if (!isIn03404Mode) {
       return;
     }
@@ -1110,6 +1113,7 @@
 
   window.VaultApp = {
     forceDisconnect,
+    exitToCalculator,
   };
 
   /* ========================================================================
@@ -1914,7 +1918,7 @@
       }
       setWsDotState('offline');
 
-      if (!state.isForceDisconnected && state.jwt && (isAndroidWebView || isIn03404Mode)) {
+      if (!state.isForceDisconnected && state.jwt && isIn03404Mode) {
         const delay = state.wsReconnectDelay;
         state.wsReconnectDelay = Math.min(state.wsReconnectDelay * 1.6, 10000);
         state.wsReconnectTimer = setTimeout(() => {
@@ -2735,11 +2739,8 @@
     cacheDom();
     bindEvents();
 
-    if (isAndroidWebView) {
-      isIn03404Mode = true;
-      el.calcView.classList.add('hidden');
-      bootVaultSession();
-      return;
+    if (window.AndroidVault && typeof window.AndroidVault.setVaultMode === 'function') {
+      window.AndroidVault.setVaultMode(false);
     }
 
     isIn03404Mode = false;

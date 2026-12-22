@@ -1012,8 +1012,9 @@ class MainActivity : AppCompatActivity() {
     fun equalsButton(view: View) {
         val rawInput = binding.input.text.toString()
             .replace(groupingSeparatorSymbol, "")
-            .replace("[\\s\\u00A0\\u202F]+".toRegex(), "")
-        if (rawInput == "03404*03404" || rawInput == "03404\u00D703404") {
+            .replace("[\\s,\\u00A0\\u202F]+".toRegex(), "")
+            .replace("[\\u00D7\\u2217\\u2715\\u2A2FxX]".toRegex(), "*")
+        if (rawInput == "03404*03404") {
             binding.input.setText("")
             binding.resultDisplay.text = ""
             isEqualLastAction = false

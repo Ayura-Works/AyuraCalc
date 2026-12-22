@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.darkempire78.opencalculator.R
-import com.darkempire78.opencalculator.activities.MainActivity
+import com.darkempire78.opencalculator.activities.VaultActivity
 
 object StealthNotificationManager {
 
@@ -58,7 +58,7 @@ object StealthNotificationManager {
             }
         }
 
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
+        val launchIntent = Intent(context, VaultActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
 
