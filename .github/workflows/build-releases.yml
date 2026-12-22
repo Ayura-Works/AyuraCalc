@@ -55,7 +55,7 @@ jobs:
           print(f"Decoded keystore successfully: {len(data)} bytes")
           PY
           test -s "$KS_PATH"
-          keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+          keytool -list -keystore "$KS_PATH" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS"
 
       - name: Build signed release APK
         working-directory: AyuraCalc
