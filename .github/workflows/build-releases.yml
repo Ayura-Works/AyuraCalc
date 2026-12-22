@@ -34,7 +34,26 @@ jobs:
             exit 1
           fi
           KS_PATH="${{ github.workspace }}/AyuraCalc/app/release.keystore"
-          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KS_PATH"
+          python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ.get("KEYSTORE_B64", "")
+          cleaned = re.sub(r"[\s\ufeff]+", "", raw)
+          bad = sorted(set(re.findall(r"[^A-Za-z0-9+/=]", cleaned)))
+          print(f"KEYSTORE_BASE64 diagnostics -> raw_len={len(raw)}, cleaned_len={len(cleaned)}, mod4={len(cleaned)%4}, invalid_chars={len(bad)}")
+          if bad:
+              print("ERROR: Secret contains non-Base64 characters (quotes, file path, or PEM headers).")
+              sys.exit(1)
+          if len(cleaned) < 500:
+              print("ERROR: Secret is too short to be a .jks keystore (expected ~2500-5000 chars).")
+              sys.exit(1)
+          if len(cleaned) % 4 != 0:
+              cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
+          data = base64.b64decode(cleaned, validate=True)
+          ks_path = os.path.join(os.environ["GITHUB_WORKSPACE"], "AyuraCalc", "app", "release.keystore")
+          with open(ks_path, "wb") as f:
+              f.write(data)
+          print(f"Decoded keystore successfully: {len(data)} bytes")
+          PY
           test -s "$KS_PATH"
           keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
 
