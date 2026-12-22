@@ -35,16 +35,12 @@ jobs:
           fi
           KS_PATH="${{ github.workspace }}/AyuraCalc/app/release.keystore"
           python3 - <<'PY'
-          import base64, os, re, sys
+          import base64, hashlib, os, re, sys
           raw = os.environ.get("KEYSTORE_B64", "")
           cleaned = re.sub(r"[\s\ufeff]+", "", raw)
           bad = sorted(set(re.findall(r"[^A-Za-z0-9+/=]", cleaned)))
-          print(f"KEYSTORE_BASE64 diagnostics -> raw_len={len(raw)}, cleaned_len={len(cleaned)}, mod4={len(cleaned)%4}, invalid_chars={len(bad)}")
-          if bad:
-              print("ERROR: Secret contains non-Base64 characters (quotes, file path, or PEM headers).")
-              sys.exit(1)
-          if len(cleaned) < 500:
-              print("ERROR: Secret is too short to be a .jks keystore (expected ~2500-5000 chars).")
+          if bad or len(cleaned) < 500:
+              print(f"ERROR: Invalid KEYSTORE_BASE64 (len={len(cleaned)}, invalid_chars={len(bad)})")
               sys.exit(1)
           if len(cleaned) % 4 != 0:
               cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
@@ -52,11 +48,20 @@ jobs:
           ks_path = os.path.join(os.environ["GITHUB_WORKSPACE"], "AyuraCalc", "app", "release.keystore")
           with open(ks_path, "wb") as f:
               f.write(data)
-          print(f"Decoded keystore successfully: {len(data)} bytes")
+          ks_hash = hashlib.sha256(data).hexdigest()[:16]
+          pw = os.environ.get("KEYSTORE_PASSWORD", "")
+          pw_s = pw.strip()
+          pw_hash = hashlib.sha256(pw.encode("utf-8")).hexdigest()[:12]
+          pw_s_hash = hashlib.sha256(pw_s.encode("utf-8")).hexdigest()[:12]
+          alias = os.environ.get("KEY_ALIAS", "")
+          print(f"GH keystore bytes={len(data)} SHA256(16)={ks_hash}")
+          print(f"GH password raw_len={len(pw)} stripped_len={len(pw_s)} SHA256(12)={pw_hash} stripped_SHA256(12)={pw_s_hash}")
+          print(f"GH alias raw_len={len(alias)} stripped_len={len(alias.strip())}")
+          if pw != pw_s:
+              print("WARNING: KEYSTORE_PASSWORD has leading/trailing whitespace or newline!")
           PY
           test -s "$KS_PATH"
           keytool -list -keystore "$KS_PATH" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS"
-
       - name: Build signed release APK
         working-directory: AyuraCalc
         env:
